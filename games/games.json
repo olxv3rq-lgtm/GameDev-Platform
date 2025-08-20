@@ -1,0 +1,5 @@
+[
+  { "id": 1, "title": "Space Shooter", "creator": "Alice" },
+  { "id": 2, "title": "Puzzle Master", "creator": "Bob" },
+  { "id": 3, "title": "Hello World Game", "creator": "Sample" }
+]

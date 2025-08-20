@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Play Games - GameDev Platform</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>Play Games</h1>
+            <p>Browse and play games created by our community</p>
+        </div>
+    </header>
+    
+    <main>
+        <div class="container">
+            <!-- Search and Filter Section -->
+            <section class="search-filters">
+                <input type="text" id="search-input" class="search-input" placeholder="Search games by title or creator...">
+                <select id="sort-select" class="filter-select">
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="rating">Highest Rated</option>
+                    <option value="title">Alphabetical</option>
+                </select>
+                <select id="category-select" class="filter-select">
+                    <option value="">All Categories</option>
+                    <option value="action">Action</option>
+                    <option value="puzzle">Puzzle</option>
+                    <option value="platformer">Platformer</option>
+                    <option value="arcade">Arcade</option>
+                </select>
+            </section>
+
+            <section id="games-list">
+                <h2>Available Games</h2>
+                <div id="loading-indicator" style="display: none;">
+                    <div class="spinner"></div>
+                    Loading games...
+                </div>
+                <div id="games-container" class="games-container">
+                    <!-- Games will be loaded dynamically -->
+                </div>
+                <div id="no-games" class="empty-state" style="display: none;">
+                    <h3>No games found</h3>
+                    <p>Try adjusting your search or filters, or be the first to create a game!</p>
+                    <a href="create-game.html?new=true" class="button primary-button">Create Your First Game</a>
+                </div>
+            </section>
+        </div>
+    </main>
+    
+    <footer>
+        <div class="container">
+            <p>&copy; 2023 GameDev Platform. All rights reserved.</p>
+        </div>
+    </footer>
+    
+    <script>
+        class GameGallery {
+            constructor() {
+                this.games = [];
+                this.filteredGames = [];
+                this.currentUser = null;
+                this.init();
+            }
+
+            async init() {
+                await this.checkAuth();
+                this.setupEventListeners();
+                await this.loadGames();
+                this.renderGames();
+            }
+
+            async checkAuth() {
+                try {
+                    const response = await fetch('/api/me');
+                    if (response.ok) {
+                        this.currentUser = await response.json();
+                    }
+                } catch (error) {
+                    console.log('User not logged in');
+                }
+            }
+
+            setupEventListeners() {
+                const searchInput = document.getElementById('search-input');
+                const sortSelect = document.getElementById('sort-select');
+                const categorySelect = document.getElementById('category-select');
+
+                searchInput.addEventListener('input', () => this.filterAndRenderGames());
+                sortSelect.addEventListener('change', () => this.filterAndRenderGames());
+                categorySelect.addEventListener('change', () => this.filterAndRenderGames());
+            }
+
+            async loadGames() {
+                const loadingIndicator = document.getElementById('loading-indicator');
+                loadingIndicator.style.display = 'block';
+
+                try {
+                    // Load from API
+                    const response = await fetch('/api/games');
+                    if (response.ok) {
+                        const apiGames = await response.json();
+                        this.games = [...apiGames];
+                    }
+
+                    // Add sample games if no API games
+                    if (this.games.length === 0) {
+                        this.games = [
+                            {
+                                id: 'sample-1',
+                                title: 'Hello World Game',
+                                description: 'A simple example game that changes greetings in different languages.',
+                                creatorId: 'sample',
+                                createdAt: '2023-01-01T00:00:00Z',
+                                tags: ['beginner', 'example'],
+                                averageRating: 4.2,
+                                totalRatings: 15,
+                                isStatic: true,
+                                url: '../games/sample-game/index.html'
+                            },
+                            {
+                                id: 'sample-2',
+                                title: '3D Castle Defender',
+                                description: 'Navigate a 3D world, collect blue spheres, and avoid red obstacles.',
+                                creatorId: 'gamedev-team',
+                                createdAt: '2023-01-02T00:00:00Z',
+                                tags: ['3d', 'action', 'adventure'],
+                                averageRating: 4.7,
+                                totalRatings: 23,
+                                isStatic: true,
+                                url: '../games/3d-game/index.html'
+                            }
+                        ];
+                    }
+
+                    this.filteredGames = [...this.games];
+                } catch (error) {
+                    console.error('Failed to load games:', error);
+                    this.games = [];
+                    this.filteredGames = [];
+                } finally {
+                    loadingIndicator.style.display = 'none';
+                }
+            }
+
+            filterAndRenderGames() {
+                const searchTerm = document.getElementById('search-input').value.toLowerCase();
+                const sortBy = document.getElementById('sort-select').value;
+                const category = document.getElementById('category-select').value;
+
+                // Filter games
+                this.filteredGames = this.games.filter(game => {
+                    const matchesSearch = game.title.toLowerCase().includes(searchTerm) ||
+                                        (game.creatorId && game.creatorId.toLowerCase().includes(searchTerm));
+                    
+                    const matchesCategory = !category || (game.tags && game.tags.includes(category));
+
+                    return matchesSearch && matchesCategory;
+                });
+
+                // Sort games
+                this.filteredGames.sort((a, b) => {
+                    switch (sortBy) {
+                        case 'newest':
+                            return new Date(b.createdAt) - new Date(a.createdAt);
+                        case 'oldest':
+                            return new Date(a.createdAt) - new Date(b.createdAt);
+                        case 'rating':
+                            return (b.averageRating || 0) - (a.averageRating || 0);
+                        case 'title':
+                            return a.title.localeCompare(b.title);
+                        default:
+                            return 0;
+                    }
+                });
+
+                this.renderGames();
+            }
+
+            renderGames() {
+                const container = document.getElementById('games-container');
+                const noGamesDiv = document.getElementById('no-games');
+
+                if (this.filteredGames.length === 0) {
+                    container.innerHTML = '';
+                    noGamesDiv.style.display = 'block';
+                    return;
+                }
+
+                noGamesDiv.style.display = 'none';
+                container.innerHTML = this.filteredGames.map(game => this.createGameCard(game)).join('');
+
+                // Add event listeners for rating
+                if (this.currentUser) {
+                    this.setupRatingListeners();
+                }
+            }
+
+            createGameCard(game) {
+                const stars = this.generateStars(game.averageRating || 0);
+                const tags = game.tags ? game.tags.map(tag => `<span class="tag">${tag}</span>`).join('') : '';
+                
+                const gameUrl = game.isStatic ? game.url : this.generateGameUrl(game);
+                
+                return `
+                    <div class="game-card-enhanced">
+                        <div class="game-header">
+                            <div>
+                                <h3 class="game-title">${game.title}</h3>
+                                <p class="game-creator">by ${this.getCreatorName(game.creatorId)}</p>
+                            </div>
+                            <div class="game-rating">
+                                <span class="stars">${stars}</span>
+                                <span>(${game.totalRatings || 0})</span>
+                            </div>
+                        </div>
+                        
+                        <p class="game-description">${game.description || 'No description available.'}</p>
+                        
+                        ${tags ? `<div class="game-tags">${tags}</div>` : ''}
+                        
+                        <div class="game-actions">
+                            <a href="${gameUrl}" class="button primary-button" target="_blank">Play Game</a>
+                            ${this.currentUser && !game.isStatic ? this.createRatingSelector(game.id) : ''}
+                        </div>
+                    </div>
+                `;
+            }
+
+            generateStars(rating) {
+                const fullStars = Math.floor(rating);
+                const hasHalfStar = rating % 1 >= 0.5;
+                const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+
+                return '★'.repeat(fullStars) + 
+                       (hasHalfStar ? '☆' : '') + 
+                       '☆'.repeat(emptyStars);
+            }
+
+            getCreatorName(creatorId) {
+                const creatorNames = {
+                    'sample': 'Sample',
+                    'gamedev-team': 'GameDev Team'
+                };
+                return creatorNames[creatorId] || creatorId || 'Unknown';
+            }
+
+            generateGameUrl(game) {
+                // Create a data URL for the game
+                const gameContent = `
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <meta charset="UTF-8">
+                        <title>${game.title}</title>
+                        <style>${game.css || ''}</style>
+                    </head>
+                    <body>
+                        ${game.html || ''}
+                        <script>${game.js || ''}<\/script>
+                    </body>
+                    </html>
+                `;
+                return 'data:text/html;charset=utf-8,' + encodeURIComponent(gameContent);
+            }
+
+            createRatingSelector(gameId) {
+                return `
+                    <div class="rate-game">
+                        <label for="rating-${gameId}">Rate:</label>
+                        <select id="rating-${gameId}" data-game-id="${gameId}">
+                            <option value="">Rate this game</option>
+                            <option value="1">1 Star</option>
+                            <option value="2">2 Stars</option>
+                            <option value="3">3 Stars</option>
+                            <option value="4">4 Stars</option>
+                            <option value="5">5 Stars</option>
+                        </select>
+                    </div>
+                `;
+            }
+
+            setupRatingListeners() {
+                document.querySelectorAll('[id^="rating-"]').forEach(select => {
+                    select.addEventListener('change', async (e) => {
+                        const gameId = e.target.dataset.gameId;
+                        const rating = parseInt(e.target.value);
+                        
+                        if (rating) {
+                            await this.submitRating(gameId, rating);
+                        }
+                    });
+                });
+            }
+
+            async submitRating(gameId, rating) {
+                try {
+                    const response = await fetch(`/api/games/${gameId}/rate`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ rating })
+                    });
+
+                    if (response.ok) {
+                        // Reload games to show updated rating
+                        await this.loadGames();
+                        this.filterAndRenderGames();
+                        this.showMessage('Rating submitted successfully!', 'success');
+                    } else {
+                        const error = await response.json();
+                        this.showMessage(error.error || 'Failed to submit rating', 'error');
+                    }
+                } catch (error) {
+                    this.showMessage('Network error. Please try again.', 'error');
+                }
+            }
+
+            showMessage(message, type = 'info') {
+                // Create or update message display
+                let messageDiv = document.getElementById('gallery-message');
+                if (!messageDiv) {
+                    messageDiv = document.createElement('div');
+                    messageDiv.id = 'gallery-message';
+                    messageDiv.style.cssText = `
+                        position: fixed;
+                        top: 20px;
+                        right: 20px;
+                        padding: 15px 20px;
+                        border-radius: 5px;
+                        color: white;
+                        font-weight: bold;
+                        z-index: 1000;
+                        opacity: 0;
+                        transition: opacity 0.3s;
+                    `;
+                    document.body.appendChild(messageDiv);
+                }
+
+                messageDiv.textContent = message;
+                messageDiv.className = `message-${type}`;
+                
+                // Set background color based on type
+                const colors = {
+                    success: '#4CAF50',
+                    error: '#f44336',
+                    info: '#2196F3'
+                };
+                messageDiv.style.backgroundColor = colors[type] || colors.info;
+                
+                // Show message
+                messageDiv.style.opacity = '1';
+                
+                // Hide after 3 seconds
+                setTimeout(() => {
+                    messageDiv.style.opacity = '0';
+                }, 3000);
+            }
+        }
+
+        // Initialize the gallery when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new GameGallery();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Registration Test</title>
+</head>
+<body>
+    <h1>Simple Registration Test</h1>
+    <button id="test-btn">Test Registration API</button>
+    <div id="result"></div>
+
+    <script>
+        document.getElementById('test-btn').addEventListener('click', async () => {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = 'Testing...';
+            
+            try {
+                console.log('Starting simple test...');
+                
+                const testData = {
+                    username: 'testuser' + Date.now(),
+                    email: 'test' + Date.now() + '@example.com',
+                    password: 'password123'
+                };
+                
+                console.log('Test data:', testData);
+                
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(testData)
+                });
+                
+                console.log('Response:', response);
+                
+                const result = await response.json();
+                console.log('Result:', result);
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<p style="color: green;">SUCCESS: ${JSON.stringify(result)}</p>`;
+                } else {
+                    resultDiv.innerHTML = `<p style="color: red;">ERROR: ${JSON.stringify(result)}</p>`;
+                }
+                
+            } catch (error) {
+                console.error('Test error:', error);
+                resultDiv.innerHTML = `<p style="color: red;">EXCEPTION: ${error.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>

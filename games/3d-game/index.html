@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Castle Defender</title>
+    <link href="https://fonts.googleapis.com/css2?family=MedievalSharp&family=Uncial+Antiqua&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'MedievalSharp', cursive;
+            background: #000000; /* Black background */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: #D4AF37; /* Golden color for text */
+            text-shadow: 1px 1px 2px black;
+        }
+        #game-title {
+            font-family: 'Uncial Antiqua', cursive;
+            font-size: 32px;
+            margin-bottom: 10px;
+            text-align: center;
+            color: #D4AF37; /* Golden color */
+            text-shadow: 2px 2px 4px black;
+        }
+        #game-stats {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 10px;
+            font-size: 20px;
+            font-family: 'MedievalSharp', cursive;
+        }
+        #game-window {
+            width: 800px;
+            height: 600px;
+            position: relative;
+            box-shadow: 0 0 30px rgba(212, 175, 55, 0.5);
+            border: 3px solid #8B4513;
+            background: linear-gradient(to bottom, #87CEEB, #4682B4); /* Sky blue gradient */
+            cursor: none; /* Hide mouse cursor during gameplay */
+        }
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        #game-instructions {
+            margin-top: 10px;
+            font-size: 16px;
+            text-align: center;
+            max-width: 800px;
+            font-family: 'MedievalSharp', cursive;
+            color: #D4AF37;
+        }
+        #game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #D4AF37;
+            font-size: 32px;
+            font-family: 'Uncial Antiqua', cursive;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            width: 350px;
+            border: 3px solid #8B4513;
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.7);
+        }
+        #restart-btn {
+            background: linear-gradient(to bottom, #8B4513, #5D2906);
+            border: 2px solid #D4AF37;
+            color: #D4AF37;
+            padding: 10px 20px;
+            text-align: center;
+            font-family: 'MedievalSharp', cursive;
+            font-size: 18px;
+            margin: 15px 2px;
+            cursor: pointer;
+            border-radius: 8px;
+            text-shadow: 1px 1px 2px black;
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+        }
+        #restart-btn:hover {
+            background: linear-gradient(to bottom, #A0522D, #8B4513);
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-title">Castle Defender</div>
+    <div id="game-stats">
+        <div id="score">Score: 0</div>
+        <div id="ammo">Ammo: 0</div>
+        <div id="level">Level: 1</div>
+    </div>
+    <div id="game-window">
+        <div id="game-container">
+            <div id="game-over">
+                <div>Game Over!</div>
+                <div id="final-score">Final Score: 0</div>
+                <div id="final-level">Level Reached: 1</div>
+                <button id="restart-btn">Play Again</button>
+            </div>
+        </div>
+    </div>
+    <div id="game-instructions">
+        Move mouse to control knight | Click to collect blue orbs (+10 pts, +3 ammo)<br>
+        Press SPACEBAR to throw swords | Defend the castle! Red enemies damage castle when they reach bottom!
+    </div>
+
+    <script>
+        // Game variables
+        let score = 0;
+        let ammo = 0;
+        let level = 1;
+        let gameActive = true;
+        let player;
+        let collectibles = [];
+        let obstacles = [];
+        let swords = [];
+        let canvas, ctx;
+        let keys = {};
+        let lastShotTime = 0;
+        const shootCooldown = 300; // 300ms cooldown
+
+        // Speed variables
+        let collectibleSpeed = 2;
+        let obstacleSpeed = 3;
+        let swordSpeed = 8;
+
+        // Castle variables
+        let castleHealth = 100;
+        const maxCastleHealth = 100;
+        const castleWidth = 300; // Expanded castle width
+        const castleHeight = 40;
+        const castleX = 400 - castleWidth / 2; // Centered
+        const castleY = 600 - castleHeight; // Bottom of screen
+        let castleRegenTimer = 0;
+        const castleRegenInterval = 120; // Regenerate every 2 seconds (120 frames at 60 FPS)
+        const castleRegenAmount = 2; // Regenerate 2 health every interval
+
+        // Initialize the game
+        function init() {
+            // Create canvas
+            canvas = document.createElement('canvas');
+            canvas.width = 800;
+            canvas.height = 600;
+            document.getElementById('game-container').appendChild(canvas);
+            ctx = canvas.getContext('2d');
+
+            // Set font for canvas text
+            ctx.font = '14px MedievalSharp';
+            ctx.fillStyle = '#D4AF37';
+            ctx.textAlign = 'center';
+
+            // Create player (knight)
+            player = {
+                x: canvas.width / 2,
+                y: canvas.height / 2,
+                size: 35,
+                color: '#C0C0C0' // Silver armor
+            };
+
+            // Add event listeners
+            canvas.addEventListener('mousemove', onMouseMove);
+            canvas.addEventListener('click', onMouseClick);
+            window.addEventListener('keydown', (e) => {
+                keys[e.key] = true;
+                if (e.key === ' ') {
+                    e.preventDefault();
+                    throwSword();
+                }
+            });
+            window.addEventListener('keyup', (e) => keys[e.key] = false);
+            document.getElementById('restart-btn').addEventListener('click', restartGame);
+
+            // Start game loop
+            setInterval(update, 16); // ~60 FPS
+            setInterval(spawnCollectible, 2000); // Spawn collectible every 2 seconds
+            setInterval(spawnObstacle, 3000); // Spawn obstacle every 3 seconds
+        }
+
+        // Handle mouse movement
+        function onMouseMove(event) {
+            if (!gameActive) return;
+            
+            // Get position relative to canvas
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            player.x = (event.clientX - rect.left) * scaleX;
+            player.y = (event.clientY - rect.top) * scaleY;
+            
+            // Keep player within bounds (fixed to allow movement on borders)
+            player.x = Math.max(player.size/2, Math.min(canvas.width - player.size/2, player.x));
+            player.y = Math.max(player.size/2, Math.min(canvas.height - player.size/2, player.y));
+        }
+
+        // Handle mouse click for collection
+        function onMouseClick(event) {
+            if (!gameActive) return;
+            
+            // Get position relative to canvas
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            const clickX = (event.clientX - rect.left) * scaleX;
+            const clickY = (event.clientY - rect.top) * scaleY;
+            
+            // Check if player is close to any collectible
+            for (let i = collectibles.length - 1; i >= 0; i--) {
+                const collectible = collectibles[i];
+                const dx = clickX - collectible.x;
+                const dy = clickY - collectible.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                // If player is close enough, collect the item
+                if (distance < player.size / 2 + collectible.size / 2) {
+                    collectibles.splice(i, 1);
+                    updateScore(10);
+                    ammo += 3; // Add ammo when collecting blue circles
+                    document.getElementById('ammo').textContent = `Ammo: ${ammo}`;
+                    break;
+                }
+            }
+        }
+
+        // Throw a sword
+        function throwSword() {
+            if (!gameActive || ammo <= 0) return;
+            
+            const currentTime = Date.now();
+            if (currentTime - lastShotTime < shootCooldown) return;
+            
+            lastShotTime = currentTime;
+            ammo--;
+            document.getElementById('ammo').textContent = `Ammo: ${ammo}`;
+            
+            // Create sword
+            swords.push({
+                x: player.x,
+                y: player.y,
+                width: 20,
+                height: 4,
+                color: '#C0C0C0' // Silver
+            });
+        }
+
+        // Update game state
+        function update() {
+            if (!gameActive) return;
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Update castle regeneration
+            castleRegenTimer++;
+            if (castleRegenTimer >= castleRegenInterval) {
+                castleRegenTimer = 0;
+                if (castleHealth < maxCastleHealth) {
+                    castleHealth = Math.min(maxCastleHealth, castleHealth + castleRegenAmount);
+                }
+            }
+            
+            // Draw castle with improved appearance
+            // Castle base
+            ctx.fillStyle = '#8B4513'; // Brown
+            ctx.fillRect(castleX, castleY, castleWidth, castleHeight);
+            
+            // Castle stones pattern
+            ctx.fillStyle = '#5D2906'; // Darker brown
+            for (let x = castleX; x < castleX + castleWidth; x += 20) {
+                for (let y = castleY; y < castleY + castleHeight; y += 10) {
+                    if (Math.random() > 0.3) {
+                        ctx.fillRect(x, y, 18, 8);
+                    }
+                }
+            }
+            
+            // Castle towers
+            ctx.fillStyle = '#A0522D'; // Sienna
+            ctx.fillRect(castleX - 20, castleY - 30, 40, 60); // Left tower
+            ctx.fillRect(castleX + castleWidth - 20, castleY - 30, 40, 60); // Right tower
+            
+            // Tower details
+            ctx.fillStyle = '#8B4513'; // Brown
+            ctx.fillRect(castleX - 15, castleY - 35, 30, 10); // Left tower top
+            ctx.fillRect(castleX + castleWidth - 15, castleY - 35, 30, 10); // Right tower top
+            
+            // Castle battlements
+            ctx.fillStyle = '#5D2906'; // Dark brown
+            for (let i = 0; i < 10; i++) {
+                const x = castleX + i * 30;
+                if (i % 2 === 0) {
+                    ctx.fillRect(x, castleY - 10, 20, 15);
+                }
+            }
+            
+            // Castle door
+            ctx.fillStyle = '#5D2906'; // Dark brown
+            ctx.fillRect(castleX + castleWidth/2 - 15, castleY + 10, 30, 30);
+            ctx.fillStyle = '#D4AF37'; // Gold handle
+            ctx.beginPath();
+            ctx.arc(castleX + castleWidth/2 + 10, castleY + 25, 3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Castle flag
+            ctx.fillStyle = '#8B0000'; // Dark red
+            ctx.fillRect(castleX + castleWidth/2 - 2, castleY - 70, 4, 40); // Flag pole
+            ctx.fillRect(castleX + castleWidth/2, castleY - 70, 25, 15); // Flag
+            
+            // Castle health bar with improved appearance
+            const barWidth = castleWidth;
+            const barHeight = 12;
+            const barX = castleX;
+            const barY = castleY - 25;
+            
+            // Health bar background
+            ctx.fillStyle = '#333';
+            ctx.fillRect(barX, barY, barWidth, barHeight);
+            
+            // Health bar border
+            ctx.strokeStyle = '#D4AF37';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(barX, barY, barWidth, barHeight);
+            
+            // Health bar fill
+            const healthWidth = barWidth * (castleHealth / maxCastleHealth);
+            const healthColor = castleHealth > 50 ? '#00FF00' : castleHealth > 25 ? '#FFA500' : '#FF0000';
+            ctx.fillStyle = healthColor;
+            ctx.fillRect(barX, barY, healthWidth, barHeight);
+            
+            // Health bar text
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '12px MedievalSharp';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Castle: ${Math.floor(castleHealth)}/${maxCastleHealth}`, barX + barWidth/2, barY + barHeight/2 + 4);
+            
+            // Draw player (detailed knight)
+            drawKnight(player.x, player.y, player.size);
+            
+            // Update and draw swords
+            for (let i = swords.length - 1; i >= 0; i--) {
+                const sword = swords[i];
+                sword.y -= swordSpeed; // Move sword up
+                
+                // Remove swords that are off-screen
+                if (sword.y < -50) {
+                    swords.splice(i, 1);
+                    continue;
+                }
+                
+                // Draw sword
+                drawSword(sword.x, sword.y, sword.width, sword.height);
+            }
+            
+            // Update and draw collectibles
+            for (let i = collectibles.length - 1; i >= 0; i--) {
+                const collectible = collectibles[i];
+                collectible.y += collectibleSpeed; // Move down
+                
+                // Remove collectibles that are off-screen
+                if (collectible.y > canvas.height + 50) {
+                    collectibles.splice(i, 1);
+                    continue;
+                }
+                
+                // Check collision with player
+                const dx = player.x - collectible.x;
+                const dy = player.y - collectible.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < player.size / 2 + collectible.size / 2) {
+                    collectibles.splice(i, 1);
+                    updateScore(10);
+                    ammo += 3; // Add ammo when collecting blue circles
+                    document.getElementById('ammo').textContent = `Ammo: ${ammo}`;
+                    continue;
+                }
+                
+                // Check collision with swords
+                for (let j = swords.length - 1; j >= 0; j--) {
+                    const sword = swords[j];
+                    const bdx = sword.x - collectible.x;
+                    const bdy = sword.y - collectible.y;
+                    const bdistance = Math.sqrt(bdx * bdx + bdy * bdy);
+                    
+                    if (bdistance < Math.max(sword.width, sword.height) / 2 + collectible.size / 2) {
+                        // Instant death for shooting blue circles
+                        collectibles.splice(i, 1);
+                        swords.splice(j, 1);
+                        endGame();
+                        return;
+                    }
+                }
+                
+                // Draw collectible (magic orb)
+                ctx.fillStyle = collectible.color;
+                ctx.beginPath();
+                ctx.arc(collectible.x, collectible.y, collectible.size/2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Add glow effect
+                ctx.fillStyle = 'rgba(0, 0, 255, 0.3)';
+                ctx.beginPath();
+                ctx.arc(collectible.x, collectible.y, collectible.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Add sparkles
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath();
+                ctx.arc(collectible.x - 5, collectible.y - 5, 2, 0, Math.PI * 2);
+                ctx.arc(collectible.x + 5, collectible.y + 5, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Update and draw obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obstacle = obstacles[i];
+                obstacle.y += obstacleSpeed; // Move down
+                
+                // Check if obstacle reached bottom border (hits castle)
+                if (obstacle.y > canvas.height - obstacle.size/2) {
+                    // Reduce castle health
+                    castleHealth -= 10;
+                    obstacles.splice(i, 1);
+                    
+                    // Check if castle is destroyed
+                    if (castleHealth <= 0) {
+                        endGame();
+                        return;
+                    }
+                    continue;
+                }
+                
+                // Check collision with player (death condition)
+                const dx = player.x - obstacle.x;
+                const dy = player.y - obstacle.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < player.size / 2 + obstacle.size / 2) {
+                    endGame();
+                    return;
+                }
+                
+                // Check collision with swords
+                for (let j = swords.length - 1; j >= 0; j--) {
+                    const sword = swords[j];
+                    const bdx = sword.x - obstacle.x;
+                    const bdy = sword.y - obstacle.y;
+                    const bdistance = Math.sqrt(bdx * bdx + bdy * bdy);
+                    
+                    if (bdistance < Math.max(sword.width, sword.height) / 2 + obstacle.size / 2) {
+                        // Points for shooting red squares
+                        obstacles.splice(i, 1);
+                        swords.splice(j, 1);
+                        updateScore(5);
+                        break;
+                    }
+                }
+                
+                // Draw obstacle (enemy)
+                ctx.fillStyle = obstacle.color;
+                ctx.fillRect(obstacle.x - obstacle.size/2, obstacle.y - obstacle.size/2, obstacle.size, obstacle.size);
+                
+                // Add enemy details
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(obstacle.x - 5, obstacle.y - 5, 4, 4); // Left eye
+                ctx.fillRect(obstacle.x + 1, obstacle.y - 5, 4, 4); // Right eye
+                ctx.fillRect(obstacle.x - 3, obstacle.y + 2, 6, 2); // Mouth
+            }
+            
+            // Check for level progression
+            checkLevelProgression();
+        }
+
+        // Draw a detailed knight
+        function drawKnight(x, y, size) {
+            // Knight body (armor)
+            ctx.fillStyle = '#C0C0C0'; // Silver armor
+            ctx.fillRect(x - size/2, y - size/2, size, size);
+            
+            // Knight helmet
+            ctx.fillStyle = '#A9A9A9'; // Darker silver
+            ctx.beginPath();
+            ctx.arc(x, y - size/2 - 5, size/3, 0, Math.PI);
+            ctx.fill();
+            
+            // Knight visor
+            ctx.fillStyle = '#000000'; // Black visor
+            ctx.fillRect(x - size/4, y - size/2 - 2, size/2, 4);
+            
+            // Knight cape
+            ctx.fillStyle = '#8B0000'; // Dark red cape
+            ctx.beginPath();
+            ctx.moveTo(x - size/2, y - size/2 + 5);
+            ctx.lineTo(x - size/2 - 10, y + size/2);
+            ctx.lineTo(x + size/2 + 10, y + size/2);
+            ctx.lineTo(x + size/2, y - size/2 + 5);
+            ctx.fill();
+        }
+
+        // Draw a sword
+        function drawSword(x, y, width, height) {
+            // Sword blade
+            ctx.fillStyle = '#C0C0C0'; // Silver blade
+            ctx.fillRect(x - width/2, y - height/2, width, height);
+            
+            // Sword hilt
+            ctx.fillStyle = '#8B4513'; // Brown hilt
+            ctx.fillRect(x - width/2 - 5, y - height, 5, height * 2);
+            
+            // Sword guard
+            ctx.fillStyle = '#D4AF37'; // Gold guard
+            ctx.fillRect(x - width/2 - 8, y - height/2 - 2, 16, 4);
+            
+            // Sword pommel
+            ctx.fillStyle = '#D4AF37'; // Gold pommel
+            ctx.beginPath();
+            ctx.arc(x - width/2 - 5, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Check for level progression based on score
+        function checkLevelProgression() {
+            let newLevel = level;
+            
+            if (score >= 300) {
+                newLevel = 5; // Almost impossible
+            } else if (score >= 250) {
+                newLevel = 4; // Extremely fast
+            } else if (score >= 200) {
+                newLevel = 3; // Even faster
+            } else if (score >= 100) {
+                newLevel = 2; // Faster
+            } else {
+                newLevel = 1; // Normal
+            }
+            
+            // Update speeds if level changed
+            if (newLevel !== level) {
+                level = newLevel;
+                updateSpeeds();
+                document.getElementById('level').textContent = `Level: ${level}`;
+            }
+        }
+
+        // Update game speeds based on level
+        function updateSpeeds() {
+            switch (level) {
+                case 1: // Normal
+                    collectibleSpeed = 2;
+                    obstacleSpeed = 3;
+                    break;
+                case 2: // Faster
+                    collectibleSpeed = 3;
+                    obstacleSpeed = 4;
+                    break;
+                case 3: // Even faster
+                    collectibleSpeed = 4;
+                    obstacleSpeed = 5;
+                    break;
+                case 4: // Extremely fast
+                    collectibleSpeed = 6;
+                    obstacleSpeed = 8;
+                    break;
+                case 5: // Almost impossible
+                    collectibleSpeed = 10;
+                    obstacleSpeed = 15;
+                    break;
+            }
+        }
+
+        // Spawn a new collectible
+        function spawnCollectible() {
+            if (!gameActive) return;
+            
+            collectibles.push({
+                x: Math.random() * (canvas.width - 40) + 20,
+                y: -50,
+                size: 20,
+                color: '#1E90FF' // Dodger blue
+            });
+        }
+
+        // Spawn a new obstacle
+        function spawnObstacle() {
+            if (!gameActive) return;
+            
+            obstacles.push({
+                x: Math.random() * (canvas.width - 40) + 20,
+                y: -50,
+                size: 25,
+                color: '#8B0000' // Dark red
+            });
+        }
+
+        // Update score
+        function updateScore(points) {
+            score += points;
+            document.getElementById('score').textContent = `Score: ${score}`;
+            document.getElementById('level').textContent = `Level: ${level}`;
+            
+            // Check for level progression
+            checkLevelProgression();
+            
+            // End game if score goes below -50
+            if (score < -50) {
+                endGame();
+            }
+        }
+
+        // End the game
+        function endGame() {
+            gameActive = false;
+            document.getElementById('final-score').textContent = `Final Score: ${score}`;
+            document.getElementById('final-level').textContent = `Level Reached: ${level}`;
+            document.getElementById('game-over').style.display = 'block';
+            
+            // Show mouse cursor when game ends
+            document.getElementById('game-window').style.cursor = 'auto';
+        }
+
+        // Restart the game
+        function restartGame() {
+            // Reset game state
+            score = 0;
+            ammo = 0;
+            level = 1;
+            castleHealth = maxCastleHealth;
+            castleRegenTimer = 0;
+            collectibleSpeed = 2;
+            obstacleSpeed = 3;
+            gameActive = true;
+            
+            // Update UI
+            document.getElementById('score').textContent = `Score: ${score}`;
+            document.getElementById('ammo').textContent = `Ammo: ${ammo}`;
+            document.getElementById('level').textContent = `Level: ${level}`;
+            document.getElementById('game-over').style.display = 'none';
+            
+            // Hide mouse cursor when game restarts
+            document.getElementById('game-window').style.cursor = 'none';
+            
+            // Clear arrays
+            collectibles = [];
+            obstacles = [];
+            swords = [];
+            
+            // Reset player position
+            player.x = canvas.width / 2;
+            player.y = canvas.height / 2;
+        }
+
+        // Start the game when the page loads
+        window.onload = init;
+    </script>
+</body>
+</html>

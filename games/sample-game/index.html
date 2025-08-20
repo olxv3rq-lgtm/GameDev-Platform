@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hello World Game</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+        }
+
+        #greeting {
+            color: #333;
+            font-size: 2em;
+            margin-top: 20%;
+        }
+
+        #changeBtn {
+            padding: 10px 20px;
+            font-size: 1em;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        #changeBtn:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <h1 id="greeting">Hello, World!</h1>
+    <button id="changeBtn">Change Greeting</button>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const greeting = document.getElementById('greeting');
+            const changeBtn = document.getElementById('changeBtn');
+            const greetings = [
+                'Hello, World!',
+                'Bonjour, le Monde!',
+                'Hola, Mundo!',
+                'Ciao, Mondo!',
+                'Hallo, Welt!',
+                'こんにちは、世界！'
+            ];
+            let currentIndex = 0;
+
+            changeBtn.addEventListener('click', function() {
+                currentIndex = (currentIndex + 1) % greetings.length;
+                greeting.textContent = greetings[currentIndex];
+            });
+        });
+    </script>
+</body>
+</html>
