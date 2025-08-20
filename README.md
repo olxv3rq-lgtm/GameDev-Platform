@@ -29,7 +29,7 @@ GameDev Platform is a web-based application for creating, sharing, and playing s
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/olxv3rq/GameDev-Platform.git
+   git clone https://github.com/olxv3rq-lgtm/GameDev-Platform.git
    ```
 
 2. Navigate to the project directory:
